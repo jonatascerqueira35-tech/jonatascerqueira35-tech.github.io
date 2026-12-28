@@ -371,36 +371,26 @@ function resumeSection(title, inner) {
 }
 function basicoSection(title, inner) {
   if (!inner) return '';
-  return '<section class="b-section"><h2 class="b-bar">' + esc(title) + '</h2>' + inner + '</section>';
+  return '<section class="b-section"><h2 class="b-title">' + esc(title) + '</h2>' + inner + '</section>';
 }
+/* Modelo Clássico (layout aprovado 2026-12-28): nome grande azul-marinho,
+   cargo em preto negrito, contato em cinza separado por •, régua grossa sob
+   o cabeçalho e seções com título em caixa alta azul-marinho + filete claro.
+   Ordem: Perfil, Competências, Experiência, Escolaridade, Certificações. */
 function buildBasicoHTML(data) {
   var p = data.personal;
   var objectiveShort = data.objective && data.objective.length <= 90 ? data.objective : '';
   var cityState = [p.city, p.state].filter(Boolean).join(' - ');
-  var contactLines = [
-    [cityState, p.linkedin, p.portfolio].filter(Boolean).join('  |  '),
-    p.phone || '',
-    p.email || ''
-  ].filter(Boolean);
+  var contact = [cityState, p.phone, p.email, p.linkedin, p.portfolio].filter(Boolean).join('  •  ');
   var html = '<article class="resume-doc tpl-basico" aria-label="Pré-visualização do currículo">' +
     '<div class="b-header">' +
       '<h1 class="b-name">' + (p.name ? esc(p.name) : '<span class="r-placeholder">Seu nome completo</span>') + '</h1>' +
       (objectiveShort ? '<p class="b-role">' + esc(objectiveShort) + '</p>' : '') +
-      (contactLines.length
-        ? contactLines.map(function (l) { return '<p class="b-contact">' + esc(l) + '</p>'; }).join('')
-        : '<p class="b-contact"><span class="r-placeholder">cidade - UF</span></p><p class="b-contact"><span class="r-placeholder">telefone</span></p><p class="b-contact"><span class="r-placeholder">e-mail</span></p>') +
+      '<p class="b-contact">' + (contact ? esc(contact) : '<span class="r-placeholder">cidade - UF • telefone • e-mail</span>') + '</p>' +
     '</div>';
 
   var profile = data.profile || (objectiveShort ? '' : data.objective);
   if (profile) html += basicoSection('Perfil Profissional', '<p>' + esc(profile) + '</p>');
-
-  var eduHtml = data.education.filter(function (e) { return e.level || e.institution || e.course; }).map(function (e) {
-    var head = [e.level, e.course].filter(Boolean).join(' em ') || e.institution || '';
-    var tail = [e.institution && e.institution !== head ? e.institution : '',
-      dateRange(e.start, e.end, false), e.status].filter(Boolean).join('  |  ');
-    return '<p>' + esc(tail ? head + ' — ' + tail : head) + '</p>';
-  }).join('');
-  html += basicoSection('Escolaridade', eduHtml);
 
   var skills = data.skills.slice();
   if (data.firstJob.enabled && data.firstJob.skills) {
@@ -411,7 +401,7 @@ function buildBasicoHTML(data) {
   });
   if (skills.length) {
     html += basicoSection('Competências e Ferramentas',
-      '<ul class="b-skills">' + skills.map(function (sk) { return '<li>' + esc(sk) + '</li>'; }).join('') + '</ul>');
+      '<p class="b-skills-line">' + skills.map(esc).join(' &nbsp;•&nbsp; ') + '</p>');
   }
 
   var exps = data.experiences.filter(function (e) {
@@ -420,15 +410,18 @@ function buildBasicoHTML(data) {
   var expHtml = exps.map(function (e) {
     var head = [String(e.company || '').toUpperCase(), e.role].filter(Boolean).join(' | ');
     var meta = [dateRange(e.start, e.end, e.current), e.city,
-      e.informal ? 'Trabalho informal/autônomo' : ''].filter(Boolean).join('  |  ');
+      e.informal ? 'Trabalho informal/autônomo' : ''].filter(Boolean).join('  •  ');
     var desc = [];
     [e.activities, e.responsibilities, e.results].forEach(function (t) {
-      String(t || '').split(/\n|;/).forEach(function (x) { if (x.trim()) desc.push(x.trim()); });
+      String(t || '').split(/\n|;/).forEach(function (x) {
+        var item = x.trim().replace(/^[-•*]\s*/, '');
+        if (item) desc.push(item);
+      });
     });
     return '<div class="b-item">' +
       (head ? '<p class="b-item-head">' + esc(head) + '</p>' : '') +
       (meta ? '<p class="b-item-meta">' + esc(meta) + '</p>' : '') +
-      desc.map(function (d) { return '<p>' + esc(d) + '</p>'; }).join('') +
+      (desc.length ? '<ul class="b-bullets">' + desc.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') + '</ul>' : '') +
       '</div>';
   }).join('');
   if (!exps.length && data.firstJob.enabled) {
@@ -436,19 +429,32 @@ function buildBasicoHTML(data) {
       ['Voluntariado', data.firstJob.volunteering], ['Atividades', data.firstJob.activities]]
       .filter(function (pair) { return String(pair[1] || '').trim(); })
       .map(function (pair) {
-        return '<div class="b-item"><p class="b-item-head">' + esc(pair[0]) + '</p><p>' + esc(pair[1]) + '</p></div>';
+        var items = String(pair[1]).split(/\n|;/).map(function (x) { return x.trim(); }).filter(Boolean);
+        return '<div class="b-item"><p class="b-item-head">' + esc(String(pair[0]).toUpperCase()) + '</p>' +
+          '<ul class="b-bullets">' + items.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') + '</ul></div>';
       }).join('');
   }
   html += basicoSection('Experiência Profissional', expHtml);
 
+  var eduHtml = data.education.filter(function (e) { return e.level || e.institution || e.course; }).map(function (e) {
+    var head = [e.level, e.course].filter(Boolean).join(' em ') || e.institution || '';
+    var tail = [e.institution && e.institution !== head ? e.institution : '',
+      dateRange(e.start, e.end, false), e.status].filter(Boolean).join('  •  ');
+    return '<div class="b-item"><p class="b-edu-head">' + esc(head) + '</p>' +
+      (tail ? '<p class="b-item-meta">' + esc(tail) + '</p>' : '') + '</div>';
+  }).join('');
+  html += basicoSection('Escolaridade', eduHtml);
+
   var courseHtml = data.courses.filter(function (c) { return c.name; }).map(function (c) {
-    var tail = [c.institution, c.hours ? 'Carga horária: ' + c.hours + 'h' : '', c.year, c.certification]
-      .filter(Boolean).join('  |  ');
+    var hours = String(c.hours || '').trim();
+    var tail = [c.institution,
+      hours ? 'Carga horária: ' + (/^\d+$/.test(hours) ? hours + ' horas' : hours) : '',
+      c.year, c.certification].filter(Boolean).join('  •  ');
     return '<p>' + esc(tail ? c.name + ' — ' + tail : c.name) + '</p>';
   }).join('');
   html += basicoSection('Certificações e Cursos', courseHtml);
 
-  if (!profile && !eduHtml && !skills.length && !expHtml && !courseHtml) {
+  if (!profile && !skills.length && !expHtml && !eduHtml && !courseHtml) {
     html += '<section class="b-section"><p class="r-placeholder">Comece a preencher o formulário e veja seu currículo tomar forma aqui, em tempo real.</p></section>';
   }
   return html + '</article>';
